@@ -2302,6 +2302,13 @@ tbody tr:hover, tbody tr.selected { background: var(--accent-soft); }
 .sch-rate { font-size: 11.5px; line-height: 1.45; color: #475569; background: #f1f5f9; border-radius: 9px; padding: 7px 10px; }
 .sch-blk { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 10px; border: 1px solid #dbe6f5; border-radius: 12px; background: #fff; }
 .sch-blk.done { background: #effbf5; border-color: #bfead3; }
+.sch-blk.sch-new { background: #f7faff; border-color: #c4d7f7; }
+.sch-blk.sch-new.done { background: #effbf5; border-color: #bfead3; }
+.act-exceed { margin: 8px 0 2px; padding: 9px 11px; border-radius: 10px; background: #fffaf0; border: 1px solid #f3dfae; display: grid; gap: 5px; font-size: 11.5px; }
+.act-exceed.top { background: #effbf5; border-color: #bfead3; }
+.act-exceed .ax-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
+.act-exceed .ax-head span { color: var(--muted); font-weight: 700; font-size: 11px; }
+.act-exceed ul { margin: 0; padding-left: 16px; display: grid; gap: 3px; line-height: 1.4; }
 .sch-time { font-size: 12px; font-weight: 800; color: #1d4ed8; line-height: 1.3; }
 .sch-body { display: grid; gap: 5px; min-width: 0; }
 .sch-body b { font-size: 13.5px; }
@@ -4481,7 +4488,7 @@ function filteredDodolanRows() {
 }
 
 function actionStatus(th, minimum = .5) {
-  if (th >= 1) return { key: "done", label: "Over Target" };
+  if (th >= 1) return { key: "done", label: "Exceed Target" };
   if (th >= minimum) return { key: "track", label: "On Track" };
   if (th >= Math.max(0, minimum - .1)) return { key: "near", label: "Near Incentive" };
   return { key: "need", label: "Need Push" };
@@ -4606,7 +4613,7 @@ function planRangeShort(timing) {
 }
 
 function actionStatusLive(th, minimum, timing) {
-  if (th >= 1) return { key: "done", label: "Over Target" };
+  if (th >= 1) return { key: "done", label: "Exceed Target" };
   if (th >= minimum) return { key: "track", label: "On Track" };
   if (timing.elapsed > 0 && th >= minimum * Math.min(1, timing.elapsed / 5)) return { key: "near", label: "Near Incentive" };
   return { key: "need", label: "Need Push" };
@@ -4643,7 +4650,7 @@ function planSteps(row, plan, timing, minimum) {
   const product = escapeHtml(row.historyProduct);
   const steps = [];
   if (row.th >= 1) {
-    steps.push(`Target week sudah tercapai. Lanjut kejar tier berikutnya${plan.tier ? ` (${percent(plan.tier.tier)} TH, kurang ${rupiah(plan.tier.gap)})` : " - tier tertinggi sudah tercapai"}.`);
+    steps.push(`Target week sudah exceed, apresiasi untuk kerja kerasmu. Lanjut kejar tier berikutnya${plan.tier ? ` (${percent(plan.tier.tier)} TH, kurang ${rupiah(plan.tier.gap)})` : " - tier tertinggi sudah tercapai"}.`);
     steps.push(`Tiap transaksi baru menambah incentive sekitar <b>${rupiah(row.upsideIncentive)}</b> (ARPU acuan ${rupiah(plan.arpu)}). Fokus upsell/renewal dari campaign <b>${campaign}</b>.`);
     steps.push("Pastikan invoice yang menggantung segera dibayar - yang dihitung adalah tanggal pembayaran.");
     return steps;
@@ -4722,7 +4729,7 @@ const TONE_COLORS = { hi: "#6366f1", ok: "#10b981", mid: "#f59e0b", low: "#f43f5
 const TONE_LABELS = { hi: "Target tercapai", ok: "Di jalur", mid: "Perlu dorong", low: "Tertinggal" };
 const ACTION_STATUS_OPTIONS = [
   { value: "need", label: "Need Push" }, { value: "near", label: "Near Incentive" },
-  { value: "track", label: "On Track" }, { value: "done", label: "Over Target" },
+  { value: "track", label: "On Track" }, { value: "done", label: "Exceed Target" },
 ];
 
 function toneFor(pct, minimum = 0.5) { return pct >= 1 ? "hi" : pct >= minimum ? "ok" : pct >= 0.3 ? "mid" : "low"; }
@@ -4813,6 +4820,62 @@ function actStoreSet(key, value) { try { localStorage.setItem(key, value); } cat
 function actKey(row, suffix) { return `elt|${todayKeyJkt()}|${row.week}|${String(row.agent).toLowerCase()}|${suffix}`; }
 
 // Misi harian realistis: kejar milestone terdekat (minimum TH dulu, baru 100%), dibagi sisa hari kerja.
+// ---- Agent exceed target: gap monthly + goal TOP 3 Layer 1 ----
+function exceedInfo(row, plan) {
+  const m = row.monthly;
+  if (!m || !m.target) return null;
+  const monthDone = m.th >= 1;
+  const arpu = plan ? plan.arpu : Math.max(1, row.historyArpu || row.aov || 1);
+  const push = plan && plan.tier ? plan.tier.gap : Math.round(m.remaining / ((m.weeksAfter || 0) + 1));
+  const pushLabel = plan && plan.tier ? `tier ${percent(plan.tier.tier)} TH` : "porsi merata sisa monthly per week";
+  const afterPush = Math.max(0, m.remaining - push);
+  const perWeekAfter = m.weeksAfter > 0 ? afterPush / m.weeksAfter : afterPush;
+  return { m, monthDone, arpu, push, pushLabel, afterPush, perWeekAfter, closeNow: m.remaining, closeTxn: Math.ceil(m.remaining / arpu) };
+}
+function top3Lines(info, scope) {
+  if (!info || !info.rank) return null;
+  if (info.rank <= 3) return `${scope}: kamu <b>#${info.rank}</b> dari ${info.n} agent Layer 1. Jaga posisi, unggul ${rupiah(info.lead)} dari #4.`;
+  return `${scope}: kamu <b>#${info.rank}</b> dari ${info.n} agent Layer 1. Kurang <b>${rupiah(info.gapTo3)}</b> untuk masuk TOP 3 (#3 sekarang ${rupiah(info.third)}).`;
+}
+function exceedBlockHtml(row, plan) {
+  const x = exceedInfo(row, plan);
+  if (!x) return "";
+  const m = x.m;
+  if (!x.monthDone) {
+    const afterTxt = x.afterPush <= 0
+      ? `monthly <b>achieve</b> di minggu ini juga.`
+      : `sisa monthly tinggal <b>${rupiah(x.afterPush)}</b>${m.weeksAfter > 0 ? `, rata-rata ${compactRupiah(x.perWeekAfter)} per week untuk ${m.weeksAfter} week sisanya` : ""}.`;
+    return `<div class="act-exceed">
+      <div class="ax-head"><b>Target monthly ${escapeHtml(m.month)}</b><span>${percent(m.th)} - kurang ${rupiah(m.remaining)}</span></div>
+      <ul>
+        <li>Kalau minggu ini kamu tambah <b>${rupiah(x.push)}</b> lagi (${x.pushLabel}), ${afterTxt}</li>
+        <li>Mau tutup monthly sekaligus minggu ini: butuh <b>${rupiah(x.closeNow)}</b> (sekitar ${x.closeTxn} TXN).</li>
+        <li>Begitu monthly achieve, goal barumu naik: <b>TOP 3 Layer 1</b> (weekly dan monthly).</li>
+      </ul>
+    </div>`;
+  }
+  const w = top3Lines(m.l1w, "Weekly"), mo = top3Lines(m.l1m, "Monthly");
+  return `<div class="act-exceed top">
+    <div class="ax-head"><b>Monthly ${escapeHtml(m.month)} sudah achieve (${percent(m.th)})</b><span>Goal baru: TOP 3 Layer 1</span></div>
+    <ul>${w ? `<li>${w}</li>` : ""}${mo ? `<li>${mo}</li>` : ""}<li>Tiap closing tambahan menaikkan revenue weekly dan monthly sekaligus, jadi langsung dihitung ke dua peringkat.</li></ul>
+  </div>`;
+}
+function exceedBriefLines(row, plan) {
+  const x = exceedInfo(row, plan);
+  if (!x) return [];
+  const m = x.m, out = [];
+  if (!x.monthDone) {
+    out.push(`Kurang monthly ${m.month}: ${rupiah(m.remaining)}. Kalau minggu ini tambah ${rupiah(x.push)} (${x.pushLabel}), ${x.afterPush <= 0 ? "monthly achieve minggu ini" : `sisa ${rupiah(x.afterPush)}`}.`);
+    out.push("Setelah monthly achieve, goal baru: TOP 3 Layer 1.");
+  } else {
+    out.push(`Monthly ${m.month} sudah achieve (${percent(m.th)}). Goal baru: TOP 3 Layer 1.`);
+    [["Weekly", m.l1w], ["Monthly", m.l1m]].forEach(([label, info]) => {
+      if (info && info.rank) out.push(info.rank <= 3 ? `${label}: #${info.rank} dari ${info.n}, jaga posisi (unggul ${rupiah(info.lead)} dari #4)` : `${label}: #${info.rank} dari ${info.n}, kurang ${rupiah(info.gapTo3)} untuk TOP 3`);
+    });
+  }
+  return out;
+}
+
 function missionFor(row, timing, minimum, weekMeta) {
   if (!row || row.th >= 1 || row.gap <= 0) return null;
   const arpu = Math.max(1, row.historyArpu || row.aov || 1);
@@ -4851,7 +4914,8 @@ function agentBriefText(row, ctx, withHeader = true) {
   lines.push(`Target ${row.week}: ${rupiah(row.target)} | sekarang ${rupiah(row.revenue)} (${percent(row.th)})`);
   const mission = missionFor(row, timing, minimum, weekMeta);
   if (!mission) {
-    lines.push("Target week sudah tercapai. Jaga momentum dan kejar tier berikutnya.");
+    lines.push("Target week sudah exceed, apresiasi untuk kerja kerasmu. Jaga ritme dan kejar tier berikutnya.");
+    exceedBriefLines(row, weekPlan(row, timing, weekMeta)).forEach(item => lines.push(item));
   } else {
     lines.push(`*Misi hari ini:* ${mission.todayTxn} TXN (sekitar ${rupiah(mission.todayAmount)}) untuk ${mission.milestoneLabel}`);
   }
@@ -4874,8 +4938,12 @@ function agentBriefText(row, ctx, withHeader = true) {
   if (mission && timing.phase === "current" && followupMeta.loaded) {
     const sch = scheduleFor(row, mission, timing);
     lines.push(`*Jadwal:* (success rate hold ${percent(sch.rt.rate)}${sch.rt.own ? "" : ", rata-rata tim"})`);
-    sch.blocks.forEach(b => { if (!sch.hasStock || b.contacts > 0) lines.push(`${b.time.replace(" - ", "-")} ${b.title}${sch.hasStock ? `: hubungi ${b.contacts}, target paid ${Math.max(b.target, 0)}` : ""}`); });
-    lines.push(`16.00-17.00 Lead baru min ${sch.newContacts}, tagih invoice, isi Hasil Follow Up`);
+    sch.blocks.forEach((b, i) => {
+      if (!sch.hasStock || b.contacts > 0) lines.push(`${b.time.replace(" - ", "-")} ${b.title}${sch.hasStock ? `: hubungi ${b.contacts}, target paid ${Math.max(b.target, 0)}` : ""}`);
+      if (i === 0 && sch.newBlock) lines.push(`${sch.newBlock.time.replace(" - ", "-")} ${sch.newBlock.title}: hubungi ${sch.newBlock.contacts} lead baru, sambil balas WA dan FU hold lama via WA`);
+      if (i === 0 && sch.callBlock) lines.push(`${sch.callBlock.time.replace(" - ", "-")} ${sch.callBlock.title}: fokus telepon, target ${sch.callBlock.contacts} panggilan`);
+    });
+    lines.push(sch.under ? "16.00-17.00 Tagih invoice, isi Hasil Follow Up semua lead" : `16.00-17.00 Lead baru min ${sch.newContacts}, tagih invoice, isi Hasil Follow Up`);
   } else if (mission) {
     lines.push(mission.todayTxn >= 2 ? `Checkpoint: ${Math.ceil(mission.todayTxn / 2)} TXN sebelum jam 12.00, sisanya sebelum jam 16.00.` : "Checkpoint: usahakan 1 TXN sebelum jam 14.00.");
   }
@@ -4892,7 +4960,7 @@ function teamBriefText(agents, ctx) {
     lines.push(`${index + 1}. ${row.agent} - ${percent(row.th)} TH | misi ${mission ? `${mission.todayTxn} TXN (${compactRupiah(mission.todayAmount)})` : "-"}${fu ? ` | FU ${fu.today}, hold ${fu.hold7}` : ""}`);
   });
   const done = agents.filter(row => row.gap <= 0);
-  if (done.length) lines.push(`Sudah target: ${done.map(row => row.agent).join(", ")}`);
+  if (done.length) lines.push(`Exceed target: ${done.map(row => row.agent).join(", ")}`);
   return lines.join("\n");
 }
 
@@ -5083,22 +5151,28 @@ function holdRate(agent) {
 }
 
 const SCHED_CAP = 20;
+const POWER_HOUR_CALLS = 40; // perkiraan jumlah panggilan di power hour 13.00-15.00
+const NEW_LEADS_PER_DAY = 50; // perkiraan lead baru masuk CRM per agent per hari
+function isUnderPerform(row) { return !!(row.status && (row.status.key === "need" || row.status.key === "near")); }
 function scheduleFor(row, mission, timing) {
   const fu = followupFor(row.agent);
   const rt = holdRate(row.agent);
   const r = rt.rate;
   const need = Math.max(1, mission ? mission.todayTxn : 1);
   const total = Math.max(10, Math.ceil(need / r * 1.25));
-  const avail = [fu ? fu.today : 0, fu ? fu.hold7 : 0, fu ? fu.hold14 + (fu.hold30 || 0) : 0];
+  const underAvail = isUnderPerform(row);
+  const avail = underAvail ? [fu ? fu.today : 0, fu ? fu.hold7 + fu.hold14 + (fu.hold30 || 0) : 0] : [fu ? fu.today : 0, fu ? fu.hold7 : 0, fu ? fu.hold14 + (fu.hold30 || 0) : 0];
+  const under = isUnderPerform(row);
   const defs = [
-    { id: "b1", time: "09.00 - 11.30", title: "Follow up hari ini", how: "Telepon dulu. Kalau tidak diangkat, kirim WA. Urutan: Promise to Pay, Interest, lalu Thinking." },
-    { id: "b2", time: "11.30 - 14.00", title: "Hold 1-7 hari ke belakang", how: "Lanjutkan hold minggu ini yang belum paid. Tanya dulu keberatannya (biaya, waktu, diskusi keluarga), baru tawarkan opsi yang pas." },
-    { id: "b3", time: "14.00 - 16.00", title: "Backdate 8-30 hari", how: "Lead lama yang masih menggantung. Sapa ulang dengan promo atau opsi cicilan yang masih berlaku." },
+    { id: "b1", time: under ? "09.00 - 10.00" : "09.00 - 11.30", title: "Follow up hari ini", how: "Telepon dulu. Kalau tidak diangkat, kirim WA. Urutan: Promise to Pay, Interest, lalu Thinking." },
+    { id: "b2", time: under ? "13.00 - 14.30" : "11.30 - 14.00", title: "Hold 1-7 hari ke belakang", how: "Lanjutkan hold minggu ini yang belum paid. Tanya dulu keberatannya (biaya, waktu, diskusi keluarga), baru tawarkan opsi yang pas." },
+    { id: "b3", time: under ? "14.30 - 16.00" : "14.00 - 16.00", title: "Backdate 8-30 hari", how: "Lead lama yang masih menggantung. Sapa ulang dengan promo atau opsi cicilan yang masih berlaku." },
   ];
+  const useDefs = under ? [defs[0], { id: "b2", time: "15.00 - 16.00", title: "Backdate: hold lama dan data lama", how: "Setelah power hour, sisa waktu untuk hold lama dan data lama. Boleh telepon atau WA. Tanya dulu keberatannya (biaya, waktu, diskusi keluarga), lalu tawarkan opsi yang pas atau cicilan yang masih berlaku." }] : defs;
   let carry = 0;
   let overflow = 0;
   let c1used = 0, c2used = 0;
-  const blocks = defs.map((def, i) => {
+  const blocks = useDefs.map((def, i) => {
     const available = avail[i];
     const doneKey = actKey(row, "sd" + i), paidKey = actKey(row, "sp" + i);
     const done = actStoreGet(doneKey) === "1";
@@ -5119,12 +5193,32 @@ function scheduleFor(row, mission, timing) {
     return { ...def, index: i, available, contacts: want, target, carryAdded, done, paid, doneKey, paidKey, shortfall: done ? Math.max(0, target - paid) : 0 };
   });
   const finalOverflow = overflow + (carry > 0 ? Math.ceil(carry / r) : 0);
-  const newContacts = MIN_DAILY_CONTACTS + finalOverflow;
+  const newContacts = under ? finalOverflow : MIN_DAILY_CONTACTS + finalOverflow;
+  let newBlock = null;
+  if (under) {
+    const doneKey = actKey(row, "sdn"), paidKey = actKey(row, "spn");
+    newBlock = {
+      id: "bn", time: "10.00 - 12.00", title: "New approach: lead baru hari ini",
+      how: `Data baru masuk CRM sekitar ${NEW_LEADS_PER_DAY} lead per hari. Setelah FU data kemarin selesai (sekitar jam 10.00), telepon lead baru mulai dari yang paling segar. Sambil jalan, balas chat WhatsApp yang masuk dan FU hold lama lewat WhatsApp. Tidak diangkat: kirim WA pembuka, lalu coba telepon lagi sore. Tawarkan paket sesuai jenjang dan kebutuhannya, bukan promo umum.`,
+      contacts: NEW_LEADS_PER_DAY, doneKey, paidKey,
+      done: actStoreGet(doneKey) === "1", paid: Math.max(0, parseInt(actStoreGet(paidKey), 10) || 0),
+    };
+  }
+  let callBlock = null;
+  if (under) {
+    const doneKey = actKey(row, "sdc"), paidKey = actKey(row, "spc");
+    callBlock = {
+      id: "bc", time: "13.00 - 15.00", title: "Power hour call: cari prospek baru",
+      how: "Fokus telepon saja, tanpa WA, supaya waktu habis untuk bicara dengan orang. Telepon lead baru yang belum tersentuh dan lead pagi yang tadi tidak mengangkat. Catat hasil tiap lead langsung setelah telepon.",
+      contacts: POWER_HOUR_CALLS, doneKey, paidKey,
+      done: actStoreGet(doneKey) === "1", paid: Math.max(0, parseInt(actStoreGet(paidKey), 10) || 0),
+    };
+  }
   return {
-    rt, blocks, newContacts, overflow: finalOverflow, need, hasStock: !!fu,
+    rt, blocks, newBlock, callBlock, under, newContacts, overflow: finalOverflow, need, hasStock: !!fu,
     invoice: fu ? fu.invoice : 0,
-    paidTotal: blocks.reduce((sum, b) => sum + b.paid, 0),
-    contactsTotal: blocks.reduce((sum, b) => sum + b.contacts, 0) + newContacts,
+    paidTotal: blocks.reduce((sum, b) => sum + b.paid, 0) + (newBlock ? newBlock.paid : 0) + (callBlock ? callBlock.paid : 0),
+    contactsTotal: blocks.reduce((sum, b) => sum + b.contacts, 0) + newContacts + (newBlock ? newBlock.contacts : 0) + (callBlock ? callBlock.contacts : 0),
   };
 }
 
@@ -5157,19 +5251,45 @@ function scheduleHtml(row, mission, timing) {
         </div>
       </div>
     </div>`;
-  }).join("");
+  });
+  const newHtml = sch.newBlock ? `<div class="sch-blk sch-new${sch.newBlock.done ? " done" : ""}">
+      <div class="sch-time">${sch.newBlock.time}</div>
+      <div class="sch-body">
+        <b>${sch.newBlock.title}</b>
+        <p>${sch.newBlock.how}</p>
+        <div class="sch-targets"><span>Hubungi <b>${sch.newBlock.contacts}</b> lead baru <small>(perkiraan harian)</small></span><span>Hasil Follow Up terisi <b>100%</b></span></div>
+        <div class="sch-ctl">
+          <label><input type="checkbox" data-sdone="${sch.newBlock.doneKey}"${sch.newBlock.done ? " checked" : ""}> Selesai</label>
+          <span class="sch-paid">Paid: <button type="button" data-sstep="dec" data-skey="${sch.newBlock.paidKey}">-</button><b>${sch.newBlock.paid}</b><button type="button" data-sstep="inc" data-skey="${sch.newBlock.paidKey}">+</button></span>
+        </div>
+      </div>
+    </div>` : "";
+  const callHtml = sch.callBlock ? `<div class="sch-blk sch-new${sch.callBlock.done ? " done" : ""}">
+      <div class="sch-time">${sch.callBlock.time}</div>
+      <div class="sch-body">
+        <b>${sch.callBlock.title}</b>
+        <p>${sch.callBlock.how}</p>
+        <div class="sch-targets"><span>Target telepon <b>${sch.callBlock.contacts}</b> panggilan <small>(perkiraan)</small></span><span>Hasil Follow Up terisi <b>100%</b></span></div>
+        <div class="sch-ctl">
+          <label><input type="checkbox" data-sdone="${sch.callBlock.doneKey}"${sch.callBlock.done ? " checked" : ""}> Selesai</label>
+          <span class="sch-paid">Paid: <button type="button" data-sstep="dec" data-skey="${sch.callBlock.paidKey}">-</button><b>${sch.callBlock.paid}</b><button type="button" data-sstep="inc" data-skey="${sch.callBlock.paidKey}">+</button></span>
+        </div>
+      </div>
+    </div>` : "";
+  if (newHtml) blockHtml.splice(1, 0, newHtml, callHtml);
+  const blocksOut = blockHtml.join("");
   const last = `<div class="sch-blk">
       <div class="sch-time">16.00 - 17.00</div>
       <div class="sch-body">
-        <b>Lead baru, tagih invoice, tutup hari</b>
-        <p>${sch.invoice ? `Tagih ${sch.invoice} invoice yang sudah dibuat dan minta bayar hari ini. ` : ""}Hubungi lead baru, lalu isi kolom Hasil Follow Up untuk semua lead yang kamu hubungi hari ini.</p>
-        <div class="sch-targets"><span>Kontak baru minimal <b>${sch.newContacts}</b></span><span>Hasil Follow Up terisi <b>100%</b></span>${sch.overflow > 0 ? `<span class="carry">termasuk +${sch.overflow} karena stok hold tidak cukup</span>` : ""}</div>
+        <b>${sch.under ? "Tagih invoice, tutup hari" : "Lead baru, tagih invoice, tutup hari"}</b>
+        <p>${sch.invoice ? `Tagih ${sch.invoice} invoice yang sudah dibuat dan minta bayar hari ini. ` : ""}${sch.under ? "Lanjutkan lead baru yang belum tersentuh. " : "Hubungi lead baru, lalu "}isi kolom Hasil Follow Up untuk semua lead yang kamu hubungi hari ini.</p>
+        <div class="sch-targets">${sch.under ? (sch.newContacts > 0 ? `<span>Tambahan lead baru <b>${sch.newContacts}</b></span>` : "") : `<span>Kontak baru minimal <b>${sch.newContacts}</b></span>`}<span>Hasil Follow Up terisi <b>100%</b></span>${sch.overflow > 0 ? `<span class="carry">termasuk +${sch.overflow} karena stok hold tidak cukup</span>` : ""}</div>
       </div>
     </div>`;
   return `<div class="sch">
     <div class="sch-head"><b>Jadwal hari ini</b><span>Misi ${sch.need} TXN - paid tercatat <b>${sch.paidTotal}</b></span></div>
     <div class="sch-rate">${rateLine}</div>
-    ${blockHtml}${last}
+    ${blocksOut}${last}
     <div class="sch-foot">Misi minimum hari ini ${sch.need} TXN. Target paid per blok adalah perkiraan hasil kalau semua kontaknya dikerjakan (berdasarkan success rate di atas). Tandai Selesai setelah satu blok habis, kalau paid-nya kurang dari target, blok berikutnya otomatis menambah jumlah kontak.</div>
   </div>`;
 }
@@ -5269,7 +5389,7 @@ function actionCardHtml(row, ctx) {
     const plan = weekPlan(row, timing, weekMeta);
     const isDone = row.th >= 1;
     const goals = isDone
-      ? [["Status", "Target tercapai"], ["Tier berikutnya", plan.tier ? `${percent(plan.tier.tier)} (kurang ${compactRupiah(plan.tier.gap)})` : "Tier tertinggi"], ["Est. incentive / TXN baru", rupiah(row.upsideIncentive)], ["ARPU acuan", rupiah(plan.arpu)]]
+      ? [["Status", "Exceed target"], ["Tier berikutnya", plan.tier ? `${percent(plan.tier.tier)} (kurang ${compactRupiah(plan.tier.gap)})` : "Tier tertinggi"], ["Est. incentive / TXN baru", rupiah(row.upsideIncentive)], ["ARPU acuan", rupiah(plan.arpu)]]
       : [[`Target / hari (${planRangeShort(timing)})`, rupiah(plan.dailyNeed)], ["Transaksi / hari", `${plan.perDayTxn} TXN`], ["ARPU acuan", rupiah(plan.arpu)], plan.weekendDays ? ["Jika Sab-Min ikut", `${rupiah(plan.withWeekendNeed)}/hari`] : ["Total TXN tersisa", `${plan.totalTxn} TXN`]];
     const timeline = plan.timeline.length ? `
       <div class="act-sub">Target kumulatif di akhir tiap hari (% TH)</div>
@@ -5280,8 +5400,9 @@ function actionCardHtml(row, ctx) {
     if (isDone) {
       planHtml = `
       <div class="act-plan plan-${row.status.key}">
-        <div class="act-plan-head"><b>Jaga momentum</b><span>${timing.phase === "current" ? `Data sampai: ${timing.dataThroughLabel}` : "Week belum berjalan"}</span></div>
+        <div class="act-plan-head"><b>Exceed target - pertahankan ritme</b><span>${timing.phase === "current" ? `Data sampai: ${timing.dataThroughLabel}` : "Week belum berjalan"}</span></div>
         <div class="act-goal">${goals.map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`).join("")}</div>
+        ${exceedBlockHtml(row, plan)}
         <ol class="act-steps">${planSteps(row, plan, timing, minimum).map(item => `<li>${item}</li>`).join("")}</ol>
       </div>`;
     } else {
@@ -5381,6 +5502,17 @@ function computeMonthly(selectedWeek, everyone) {
   const l2Sorted = l2Rows.map(item => item.revenue).sort((a, b) => a - b);
   const l2ThSorted = l2Rows.map(item => item.th).sort((a, b) => a - b);
   const bench = { month, count: l2Rows.length, median: pctile(l2Sorted, 0.5), p75: pctile(l2Sorted, 0.75), max: l2Sorted[l2Sorted.length - 1] || 0, thMedian: pctile(l2ThSorted, 0.5), thP75: pctile(l2ThSorted, 0.75), idealPct, weeksLeft, weeksTotal: weeksM.length };
+  const weeksAfter = weeksM.filter(week => week.weekNum > meta.weekNum).length;
+  const wkRev = new Map();
+  layerOneRows.forEach(row => { if (row.week === selectedWeek) wkRev.set(row.agent.toLowerCase(), (wkRev.get(row.agent.toLowerCase()) || 0) + row.revenue); });
+  const rankList = map => [...map.entries()].filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
+  const wList = rankList(wkRev), mList = rankList(revByAgent);
+  const l1Info = (list, key) => {
+    const i = list.findIndex(([k]) => k === key);
+    const rev = i >= 0 ? list[i][1] : 0;
+    const third = list[2] ? list[2][1] : 0, fourth = list[3] ? list[3][1] : 0;
+    return { rank: i >= 0 ? i + 1 : null, rev, third, fourth, n: list.length, gapTo3: i >= 0 && i <= 2 ? 0 : Math.max(0, third - rev), lead: i >= 0 && i <= 2 ? Math.max(0, rev - fourth) : 0 };
+  };
   everyone.forEach(row => {
     const revenue = revByAgent.get(row.agent.toLowerCase()) || 0;
     const target = weeksM.reduce((sum, week) => sum + targetForAgentWeek(row.agent, week), 0);
@@ -5388,7 +5520,7 @@ function computeMonthly(selectedWeek, everyone) {
     const abovePct = bench.count ? above / bench.count : 0;
     const level = !bench.count ? "none" : above === 0 ? "top" : abovePct <= 0.25 ? "good" : revenue >= bench.median ? "mid" : "low";
     const remaining = Math.max(0, target - revenue);
-    row.monthly = { month, revenue, target, th: target ? revenue / target : 0, remaining, perWeek: weeksLeft > 0 ? remaining / weeksLeft : remaining, above, level, bench };
+    row.monthly = { month, revenue, target, th: target ? revenue / target : 0, remaining, perWeek: weeksLeft > 0 ? remaining / weeksLeft : remaining, above, level, bench, weeksAfter, l1w: l1Info(wList, row.agent.toLowerCase()), l1m: l1Info(mList, row.agent.toLowerCase()) };
   });
   everyone.monthBench = bench;
 }
@@ -5556,7 +5688,7 @@ function renderActionCenter() {
     <span class="status-chip need"><b>${counts.need}</b> Need Push</span>
     <span class="status-chip near"><b>${counts.near}</b> Near Incentive</span>
     <span class="status-chip track"><b>${counts.track}</b> On Track</span>
-    <span class="status-chip done"><b>${counts.done}</b> Over Target</span>
+    <span class="status-chip done"><b>${counts.done}</b> Exceed Target</span>
     <div class="team-meter">
       <div class="team-meter-head"><span>Pencapaian tim ${percent(teamPct)}</span><span>${rupiah(totalRevenue)} / ${rupiah(target)}</span></div>
       <div class="meter"><i style="width:${Math.min(100, Math.max(1, teamPct * 100))}%"></i>${isPast ? "" : `<u style="left:calc(${(Math.min(1, elapsed / 5) * 100).toFixed(1)}% - 1px)" title="Posisi ideal sampai data terakhir"></u>`}</div>
