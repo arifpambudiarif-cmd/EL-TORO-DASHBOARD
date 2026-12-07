@@ -9,6 +9,35 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    // Gerbang password: tampil kalau belum dibuka di perangkat ini dalam 7 hari terakhir.
+    (function () {
+      try { var t = parseInt(localStorage.getItem("eltoro.unlock") || "0", 10); if (t && Date.now() - t < 7 * 864e5) return; } catch (e) {}
+      document.documentElement.classList.add("gate-locked");
+    })();
+  </script>
+  <style>
+html.gate-locked { overflow: hidden; }
+html.gate-locked body > *:not(#gate) { display: none !important; }
+#gate { display: none; }
+html.gate-locked #gate { display: grid; }
+#gate { position: fixed; inset: 0; z-index: 99999; place-items: center; padding: 16px; background: radial-gradient(circle at 20% 15%, #0f4c75 0, #06223a 45%, #031322 100%); font-family: "Inter", system-ui, sans-serif; }
+#gate .gate-card { width: min(380px, 100%); text-align: center; padding: 26px 24px 22px; border-radius: 22px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); box-shadow: 0 24px 60px rgba(0,0,0,.45); backdrop-filter: blur(10px); color: #fff; }
+#gate .gate-bull { width: 150px; height: 150px; margin: 0 auto 6px; display: block; filter: drop-shadow(0 8px 18px rgba(0,0,0,.4)); }
+#gate .gate-eyebrow { margin: 6px 0 0; font-size: 11px; font-weight: 700; letter-spacing: .14em; color: #7fdcf7; }
+#gate h1 { margin: 2px 0 4px; font-size: 26px; letter-spacing: .02em; }
+#gate .gate-sub { margin: 0 0 16px; font-size: 12.5px; color: #b9d3e6; }
+#gate form { display: grid; gap: 10px; }
+#gate .gate-field { position: relative; }
+#gate input { width: 100%; padding: 12px 44px 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.95); color: #06223a; font: inherit; font-size: 15px; outline: none; }
+#gate input:focus { border-color: #ff9f2f; box-shadow: 0 0 0 3px rgba(255,159,47,.35); }
+#gate .gate-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: #4e7190; font-size: 12px; font-weight: 700; padding: 6px 8px; cursor: pointer; }
+#gate .gate-btn { padding: 12px 14px; border: 0; border-radius: 12px; font: inherit; font-weight: 700; font-size: 15px; color: #fff; cursor: pointer; background: linear-gradient(135deg, #ff9f2f, #ff5a36); box-shadow: 0 8px 20px rgba(255,111,54,.4); }
+#gate .gate-btn:active { transform: translateY(1px); }
+#gate .gate-err { min-height: 18px; margin: 0; font-size: 12.5px; font-weight: 600; color: #ffb4a8; }
+#gate .gate-card.shake { animation: gateShake .35s; }
+@keyframes gateShake { 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+  </style>
   <style>
 :root {
   --ink: #06223a;
@@ -2442,6 +2471,74 @@ tbody tr:hover, tbody tr.selected { background: var(--accent-soft); }
 </style>
 </head>
 <body>
+  <div id="gate" aria-label="Login DS EL TORO">
+    <div class="gate-card" id="gateCard">
+      <svg class="gate-bull" viewBox="0 0 200 200" role="img" aria-label="Banteng">
+      <defs>
+        <linearGradient id="gbHorn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3d6"/><stop offset="1" stop-color="#f2b35a"/></linearGradient>
+        <linearGradient id="gbHead" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9f2f"/><stop offset="1" stop-color="#e2561f"/></linearGradient>
+        <linearGradient id="gbMuzzle" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9a8"/><stop offset="1" stop-color="#f5b070"/></linearGradient>
+      </defs>
+      <path d="M62 62 C28 62 8 40 14 12 C26 34 46 42 70 48 Z" fill="url(#gbHorn)"/>
+      <path d="M138 62 C172 62 192 40 186 12 C174 34 154 42 130 48 Z" fill="url(#gbHorn)"/>
+      <ellipse cx="46" cy="84" rx="20" ry="11" transform="rotate(-22 46 84)" fill="#c9481b"/>
+      <ellipse cx="154" cy="84" rx="20" ry="11" transform="rotate(22 154 84)" fill="#c9481b"/>
+      <path d="M62 54 Q100 38 138 54 Q152 86 144 116 Q138 146 118 164 Q100 176 82 164 Q62 146 56 116 Q48 86 62 54Z" fill="url(#gbHead)"/>
+      <path d="M84 52 Q100 66 116 52 Q108 74 100 80 Q92 74 84 52Z" fill="#7a2a0e" opacity=".55"/>
+      <ellipse cx="100" cy="146" rx="31" ry="24" fill="url(#gbMuzzle)"/>
+      <ellipse cx="90" cy="146" rx="4.5" ry="6" fill="#7a2a0e" transform="rotate(12 90 146)"/>
+      <ellipse cx="110" cy="146" rx="4.5" ry="6" fill="#7a2a0e" transform="rotate(-12 110 146)"/>
+      <circle cx="100" cy="164" r="9" fill="none" stroke="#ffe08a" stroke-width="3.2"/>
+      <ellipse cx="78" cy="96" rx="7.5" ry="5.5" fill="#fff"/><ellipse cx="122" cy="96" rx="7.5" ry="5.5" fill="#fff"/>
+      <circle cx="79" cy="96.5" r="3.6" fill="#1a0b05"/><circle cx="121" cy="96.5" r="3.6" fill="#1a0b05"/>
+      <circle cx="80.2" cy="95.2" r="1.1" fill="#fff"/><circle cx="122.2" cy="95.2" r="1.1" fill="#fff"/>
+      <path d="M68 86 Q78 80 88 86" stroke="#7a2a0e" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M132 86 Q122 80 112 86" stroke="#7a2a0e" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </svg>
+      <p class="gate-eyebrow">OEC PERFORMANCE</p>
+      <h1>DS EL TORO</h1>
+      <p class="gate-sub">Masukkan password untuk membuka dashboard.</p>
+      <form id="gateForm" autocomplete="off">
+        <div class="gate-field">
+          <input id="gateInput" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" autofocus>
+          <button type="button" class="gate-eye" id="gateEye">Lihat</button>
+        </div>
+        <button type="submit" class="gate-btn">Buka dashboard</button>
+        <p class="gate-err" id="gateErr" role="alert"></p>
+      </form>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var HASH = "08989de61174d87ecbc32da65b9526d4298e678cc226573ee08a6eb2ea954fd9", SALT = "EL-TORO|";
+      var form = document.getElementById("gateForm"), input = document.getElementById("gateInput"), err = document.getElementById("gateErr"), card = document.getElementById("gateCard"), eye = document.getElementById("gateEye");
+      function sha256(text) {
+        if (!(window.crypto && crypto.subtle)) return Promise.reject(new Error("no-crypto"));
+        return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) {
+          return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+        });
+      }
+      eye.addEventListener("click", function () {
+        var show = input.type === "password"; input.type = show ? "text" : "password"; eye.textContent = show ? "Sembunyi" : "Lihat"; input.focus();
+      });
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        sha256(SALT + input.value).then(function (hash) {
+          if (hash === HASH) {
+            try { localStorage.setItem("eltoro.unlock", String(Date.now())); } catch (e) {}
+            document.documentElement.classList.remove("gate-locked");
+            input.value = ""; err.textContent = "";
+            setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 50);
+          } else {
+            err.textContent = "Password salah, coba lagi.";
+            card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+            input.select();
+          }
+        }).catch(function () { err.textContent = "Browser ini tidak mendukung verifikasi password. Coba Chrome atau Edge terbaru."; });
+      });
+      if (document.documentElement.classList.contains("gate-locked")) setTimeout(function () { input.focus(); }, 50);
+    })();
+  </script>
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark">ET</span>
@@ -5504,7 +5601,13 @@ function computeMonthly(selectedWeek, everyone) {
   const idealPct = weeksM.length ? Math.min(1, (done + frac) / weeksM.length) : 0;
   const weeksLeft = Math.max(0, weeksM.length - done - (curMeta ? 1 : 0)) + (curMeta ? 1 - frac : 0);
   const revByAgent = new Map();
-  layerOneRows.forEach(row => { if (row.month === month) revByAgent.set(row.agent.toLowerCase(), (revByAgent.get(row.agent.toLowerCase()) || 0) + row.revenue); });
+  // Roster Layer 1 week terpilih: agent yang baru naik/turun tim tetap dihitung dengan seluruh revenue bulan ini (termasuk week di tim sebelumnya).
+  const l1Roster = new Set(targetRows.filter(row => row.team === "Layer 1" && row.week === selectedWeek).map(row => row.agent.toLowerCase()));
+  if (l1Roster.size) {
+    allTransactionRows.forEach(row => { const key = row.agent.toLowerCase(); if (row.month === month && l1Roster.has(key)) revByAgent.set(key, (revByAgent.get(key) || 0) + row.revenue); });
+  } else {
+    layerOneRows.forEach(row => { if (row.month === month) revByAgent.set(row.agent.toLowerCase(), (revByAgent.get(row.agent.toLowerCase()) || 0) + row.revenue); });
+  }
   const l2Rev = new Map();
   allTransactionRows.forEach(row => { if (row.team === "Layer 2" && row.month === month) l2Rev.set(row.agent.toLowerCase(), (l2Rev.get(row.agent.toLowerCase()) || 0) + row.revenue); });
   const l2Active = [...l2Rev.entries()].filter(([, value]) => value > 0);
