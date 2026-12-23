@@ -2468,6 +2468,25 @@ tbody tr:hover, tbody tr.selected { background: var(--accent-soft); }
 @media print {
   .brand-watermark { position: fixed; right: 8mm; bottom: 8mm; color: #06223a; background: #fff; border: 1px solid #06223a; box-shadow: none; }
 }
+.pkgs-box { padding: 4px 16px 10px; }
+.pkgs-box input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font: inherit; font-size: 14px; color: var(--ink); outline: none; }
+.pkgs-box input:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(150,80,220,.18); }
+.pkgs-result { padding: 0 16px 16px; display: grid; gap: 10px; }
+.pkgs-hint { color: var(--muted); font-size: 12.5px; padding: 2px 0 4px; }
+.pkgs-sum { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); }
+.pkgs-sum b { color: var(--ink); }
+.pkgs-top { padding: 11px 13px; border-radius: 12px; background: #f4ecff; border: 1px solid #dcc8f7; font-size: 13px; line-height: 1.45; }
+.pkgs-rows { display: grid; gap: 6px; }
+.pkgs-row { display: grid; grid-template-columns: 26px minmax(0,1.6fr) minmax(0,1fr) 104px 74px; gap: 8px 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 12.5px; }
+.pkgs-row.head { background: #f3f8fc; font-weight: 700; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.pkgs-row .nm { min-width: 0; overflow-wrap: anywhere; }
+.pkgs-row .nm strong { display: block; }
+.pkgs-row .bar { height: 7px; border-radius: 99px; background: #e8eef5; overflow: hidden; }
+.pkgs-row .bar i { display: block; height: 100%; background: linear-gradient(90deg, #9650dc, #ff2aa1); }
+.pkgs-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+.pkgs-pk { display: flex; flex-wrap: wrap; gap: 6px; }
+.pkgs-pk span { padding: 4px 9px; border-radius: 99px; background: #eef6fb; border: 1px solid var(--line); font-size: 11.5px; }
+@media (max-width: 720px) { .pkgs-row { grid-template-columns: 22px minmax(0,1fr) 70px; } .pkgs-row .bar, .pkgs-row .rev { display: none; } }
 </style>
 </head>
 <body>
@@ -2844,6 +2863,19 @@ tbody tr:hover, tbody tr.selected { background: var(--accent-soft); }
         <article class="kpi"><span>Txn top campaign</span><strong id="topCampaignAovKpi">0</strong><small>Jumlah transaksi campaign #1</small></article>
       </div>
       <div id="campInsight" class="insight-strip"></div>
+      <section class="table-panel pkgs-panel" id="pkgSearchPanel">
+        <div class="panel-heading">
+          <div>
+            <h2>Cari paket, lihat campaign terbanyak</h2>
+            <p>Ketik nama paket (misal "Brain Academy Online"), lalu lihat paket itu paling banyak dihasilkan dari campaign apa. Mengikuti filter bulan, week, layer, coach, dan agent di atas.</p>
+          </div>
+        </div>
+        <div class="pkgs-box">
+          <input id="pkgSearchInput" type="search" list="pkgSearchList" placeholder="Ketik nama paket, contoh: Brain Academy Online" autocomplete="off" aria-label="Cari nama paket">
+          <datalist id="pkgSearchList"></datalist>
+        </div>
+        <div id="pkgSearchResult" class="pkgs-result"></div>
+      </section>
       <div class="camp-top">
         <section class="table-panel">
           <div class="panel-heading">
@@ -6004,6 +6036,56 @@ function renderAssignmentDateDetail(campaigns, fallbackCampaign = "") {
   ` : `<div class="detail-empty">Belum ada tanggal assignment untuk campaign ini.</div>`;
 }
 
+let pkgSearchOptionsKey = "";
+function renderPackageSearch() {
+  const box = el("pkgSearchResult");
+  if (!box) return;
+  const monthSet = getMultiSet("topCampaignMonth"), weekSet = getMultiSet("topCampaignWeek"), layerSet = getMultiSet("topCampaignLayer");
+  const coachSet = getMultiSet("topCampaignCoach"), agentSet = getMultiSet("topCampaignAgent"), familySet = getMultiSet("topCampaignFamily");
+  const base = allTransactionRows.filter(row =>
+    matchMulti(monthSet, row.month) && matchMulti(weekSet, row.week) && matchMulti(layerSet, row.team) &&
+    matchMulti(coachSet, row.leader || "-") && matchMulti(agentSet, row.agent) && matchMulti(familySet, row.productFamily));
+  // saran nama paket untuk autocomplete (paling sering muncul dulu)
+  const optKey = `${base.length}|${allTransactionRows.length}`;
+  if (optKey !== pkgSearchOptionsKey) {
+    pkgSearchOptionsKey = optKey;
+    const counts = new Map();
+    allTransactionRows.forEach(row => { const name = row.packageName && row.packageName !== "-" ? row.packageName : ""; if (name) counts.set(name, (counts.get(name) || 0) + 1); });
+    el("pkgSearchList").innerHTML = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 300).map(([name]) => `<option value="${escapeHtml(name)}"></option>`).join("");
+  }
+  const tokens = el("pkgSearchInput").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!tokens.length) { box.innerHTML = `<div class="pkgs-hint">Belum ada kata kunci. Ketik nama paket di atas, hasilnya langsung muncul.</div>`; return; }
+  const rows = base.filter(row => { const hay = `${row.packageName || ""} ${row.product || ""}`.toLowerCase(); return tokens.every(token => hay.includes(token)); });
+  if (!rows.length) { box.innerHTML = `<div class="detail-empty">Tidak ada paket yang cocok dengan "${escapeHtml(el("pkgSearchInput").value.trim())}" pada filter ini. Coba kata kunci lebih pendek, atau ubah filter bulan/week di atas ke "Semua".</div>`; return; }
+  const groups = new Map(), packages = new Map();
+  let totalRevenue = 0;
+  rows.forEach(row => {
+    totalRevenue += row.revenue;
+    const key = row.campaign || "No Campaign";
+    if (!groups.has(key)) groups.set(key, { campaign: key, txn: 0, revenue: 0, agents: new Set() });
+    const item = groups.get(key); item.txn += 1; item.revenue += row.revenue; item.agents.add(row.agent);
+    const pk = row.packageName && row.packageName !== "-" ? row.packageName : row.product;
+    packages.set(pk, (packages.get(pk) || 0) + 1);
+  });
+  const list = [...groups.values()].sort((a, b) => b.txn - a.txn || b.revenue - a.revenue);
+  const total = rows.length, top = list[0];
+  const named = list.filter(item => item.campaign.toLowerCase() !== "no campaign");
+  const topNamed = named[0];
+  const pkList = [...packages.entries()].sort((a, b) => b[1] - a[1]);
+  const periodText = periodLabel("topCampaignMonth", "topCampaignWeek");
+  const shown = list.slice(0, 12);
+  box.innerHTML = `
+    <div class="pkgs-sum"><span><b>${total.toLocaleString("id-ID")}</b> transaksi paid</span><span>Revenue <b>${rupiah(totalRevenue)}</b></span><span><b>${pkList.length}</b> nama paket cocok</span><span><b>${list.length}</b> campaign</span><span>${escapeHtml(periodText)}</span></div>
+    <div class="pkgs-top">Paket ini paling banyak dihasilkan dari campaign <b>${escapeHtml(top.campaign)}</b>: ${top.txn.toLocaleString("id-ID")} TXN (${percent(top.txn / total)} dari semua TXN paket ini), ${rupiah(top.revenue)}.${top !== topNamed && topNamed ? ` Campaign bernama terbanyak: <b>${escapeHtml(topNamed.campaign)}</b> (${topNamed.txn.toLocaleString("id-ID")} TXN, ${percent(topNamed.txn / total)}).` : ""}</div>
+    <div class="pkgs-rows">
+      <div class="pkgs-row head"><span>#</span><span>Campaign</span><span>Porsi TXN</span><span class="num rev">Revenue</span><span class="num">TXN</span></div>
+      ${shown.map((item, index) => `<div class="pkgs-row"><span>${index + 1}</span><div class="nm"><strong>${escapeHtml(item.campaign)}</strong><small>${CAMPAIGN_KINDS[campaignClass(item.campaign)]?.label || ""} - ${item.agents.size} agent</small></div><div><div class="bar"><i style="width:${Math.max(3, item.txn / top.txn * 100)}%"></i></div></div><span class="num rev">${rupiah(item.revenue)}</span><span class="num"><b>${item.txn.toLocaleString("id-ID")}</b><br><small>${percent(item.txn / total)}</small></span></div>`).join("")}
+    </div>
+    ${list.length > shown.length ? `<div class="pkgs-hint">+ ${list.length - shown.length} campaign lainnya dengan TXN lebih sedikit.</div>` : ""}
+    <div class="pkgs-hint">Nama paket yang cocok:</div>
+    <div class="pkgs-pk">${pkList.slice(0, 10).map(([name, count]) => `<span>${escapeHtml(name)} (${count})</span>`).join("")}${pkList.length > 10 ? `<span>+${pkList.length - 10} lainnya</span>` : ""}</div>`;
+}
+
 function renderTopCampaign() {
   const monthSet = getMultiSet("topCampaignMonth");
   const weekSet = getMultiSet("topCampaignWeek");
@@ -6112,6 +6194,7 @@ function renderTopCampaign() {
         <div class="camp-value"><strong>${rupiah(row.revenue)}</strong><span>Share ${percent(share)}</span><div class="share-bar"><i style="width:${Math.max(3, share * 100)}%"></i></div></div>
       </article>`;
   }).join("") || (campaigns.length ? `<div class="detail-empty">Semua campaign sudah tampil di Top 3.</div>` : `<div class="detail-empty">Tidak ada campaign pada filter ini.</div>`);
+  renderPackageSearch();
 }
 
 function renderDodolan() {
@@ -7717,6 +7800,7 @@ el("topCampaignAssignmentCampaign").addEventListener("change", () => {
 });
 el("topCampaignSort").addEventListener("change", renderTopCampaign);
 el("topCampaignSearch").addEventListener("input", renderTopCampaign);
+el("pkgSearchInput").addEventListener("input", renderPackageSearch);
 el("dodolanMonthFilter").addEventListener("change", () => {
   syncWeekMulti("dodolanWeekFilter", "dodolanMonthFilter");
   renderDodolan();
