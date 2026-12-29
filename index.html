@@ -3515,7 +3515,7 @@ const WEEK_PERIODS = [
   { name: "W 3 DES", weekNum: 51, minimum: 0.50, scheme: "DES1", month: "Desember" },
   { name: "W 4 DES", weekNum: 52, minimum: 0.50, scheme: "DES4", month: "Desember" },
   // Januari 2027: nomor week di sheet mulai lagi dari 1 (ext), nomor internal dibuat kontinu agar urutan & tanggal tetap benar.
-  { name: "W 1 JAN", weekNum: 53, ext: 1, minimum: 0.50, scheme: "JAN1", month: "Januari", provisional: true },
+  { name: "W 1 JAN", weekNum: 53, ext: 1, minimum: 0.50, scheme: "JAN1", month: "Januari" },
   { name: "W 2 JAN", weekNum: 54, ext: 2, minimum: 0.50, scheme: "JAN1", month: "Januari", provisional: true },
   { name: "W 3 JAN", weekNum: 55, ext: 3, minimum: 0.50, scheme: "JAN3", month: "Januari", provisional: true },
   { name: "W 4 JAN", weekNum: 56, ext: 4, minimum: 0.50, scheme: "JAN3", month: "Januari", provisional: true },
@@ -3723,14 +3723,40 @@ const RATES = {
     "RGP Offline": { 0: 0, .5: 0.002, .75: 0.0035, 1: 0.007, 1.25: 0.007, 2: 0.0095 },
     "Math Champs Online": { 0: 0, .5: 0.01, .75: 0.01, 1: 0.01, 1.25: 0.01, 2: 0.01 },
     "Skill Academy": { 0: 0, .5: 0.02, .75: 0.02, 1: 0.02, 1.25: 0.02, 2: 0.02 }
+  },
+  // Rate Layer 1 W1 JAN (tabel incentive W1 Januari, tanpa tier 200%)
+  JAN1_L1: {
+    "BAC & Mathchamps Offline": { 0: 0, .5: 0.012, .75: 0.0145, 1: 0.027, 1.25: 0.0313 },
+    "BAON Elite": { 0: 0, .5: 0.013, .75: 0.0145, 1: 0.0255, 1.25: 0.0285 },
+    "BAON Prem": { 0: 0, .5: 0.0235, .75: 0.0275, 1: 0.054, 1.25: 0.066 },
+    "BAON Reg": { 0: 0, .5: 0.0205, .75: 0.0238, 1: 0.0475, 1.25: 0.0585 },
+    "Others": { 0: 0, .5: 0.0155, .75: 0.0175, 1: 0.0188, 1.25: 0.0198 },
+    "RB": { 0: 0, .5: 0.021, .75: 0.0255, 1: 0.0493, 1.25: 0.0625 },
+    "RGP Online": { 0: 0, .5: 0.0073, .75: 0.012, 1: 0.024, 1.25: 0.028 },
+    "RGP Offline": { 0: 0, .5: 0.0025, .75: 0.004, 1: 0.008, 1.25: 0.008 },
+    "Math Champs Online": { 0: 0, .5: 0.01, .75: 0.01, 1: 0.01, 1.25: 0.01 },
+    "Skill Academy": { 0: 0, .5: 0.02, .75: 0.02, 1: 0.02, 1.25: 0.02 }
+  },
+  // Rate Layer 2 W1 JAN
+  JAN1_L2: {
+    "BAC & Mathchamps Offline": { 0: 0, .5: 0.0075, .75: 0.009, 1: 0.0165, 1.25: 0.0193 },
+    "BAON Elite": { 0: 0, .5: 0.0083, .75: 0.0095, 1: 0.0165, 1.25: 0.0193 },
+    "BAON Prem": { 0: 0, .5: 0.0153, .75: 0.0183, 1: 0.0328, 1.25: 0.0415 },
+    "BAON Reg": { 0: 0, .5: 0.0128, .75: 0.0153, 1: 0.0295, 1.25: 0.0365 },
+    "Others": { 0: 0, .5: 0.0108, .75: 0.0123, 1: 0.013, 1.25: 0.014 },
+    "RB": { 0: 0, .5: 0.0225, .75: 0.0273, 1: 0.053, 1.25: 0.0655 },
+    "RGP Online": { 0: 0, .5: 0.0073, .75: 0.012, 1: 0.024, 1.25: 0.028 },
+    "RGP Offline": { 0: 0, .5: 0.0025, .75: 0.004, 1: 0.008, 1.25: 0.008 },
+    "Math Champs Online": { 0: 0, .5: 0.01, .75: 0.01, 1: 0.01, 1.25: 0.01 },
+    "Skill Academy": { 0: 0, .5: 0.02, .75: 0.02, 1: 0.02, 1.25: 0.02 }
   }
 };
 
 RATES.DES1 = RATES.NOV3; // tier rate Desember sementara = November W3 (target sudah sesuai sheet)
 RATES.DES1_LAYER2 = RATES.NOV3_LAYER2;
 // Januari 2027: tier rate sementara = W4 Desember sampai skema Januari dikirim (target sudah sesuai sheet).
-RATES.JAN1 = RATES.DES4; RATES.JAN1_LAYER2 = RATES.DES4_LAYER2;
-RATES.JAN3 = RATES.DES4; RATES.JAN3_LAYER2 = RATES.DES4_LAYER2;
+RATES.JAN1 = RATES.JAN1_L1; RATES.JAN1_LAYER2 = RATES.JAN1_L2;
+RATES.JAN3 = RATES.JAN1_L1; RATES.JAN3_LAYER2 = RATES.JAN1_L2; // W3-W5 sementara = tabel W1 Jan
 
 function getRateKey(scheme, product, agent) {
   const schemeRates = RATES[scheme] || {};
@@ -4528,7 +4554,7 @@ function aggregateAllWeeks(rows) {
 
 const SCHEME_LABELS = {
   W1: "Skema Juli W1", W2: "Skema Juli W2-W3", W4: "Skema Juli W4-W5", AUG1: "Skema Agustus W1-W2", AUG3: "Skema Agustus W3-W4",
-  SEP: "Skema September W1 & W5", SEP2: "Skema September W2", SEP3: "Skema September W3", SEP4: "Skema September W4", OCT1: "Skema Oktober", NOV1: "Skema November W1", NOV2: "Skema November W2", NOV3: "Skema November W3 & W4", DES1: "Skema Desember W1-W3 (target sesuai sheet, tier rate = Nov W3)", DES4: "Skema Desember W4 (target sesuai sheet)", JAN1: "Skema Januari W1-W2 (target sesuai sheet, tier rate sementara = Des W4)", JAN3: "Skema Januari W3-W5 (target sesuai sheet, tier rate sementara = Des W4)",
+  SEP: "Skema September W1 & W5", SEP2: "Skema September W2", SEP3: "Skema September W3", SEP4: "Skema September W4", OCT1: "Skema Oktober", NOV1: "Skema November W1", NOV2: "Skema November W2", NOV3: "Skema November W3 & W4", DES1: "Skema Desember W1-W3 (target sesuai sheet, tier rate = Nov W3)", DES4: "Skema Desember W4 (target sesuai sheet)", JAN1: "Skema Januari W1 (W2 sementara = W1)", JAN3: "Skema Januari W3-W5 (sementara = tabel W1 Jan)",
 };
 const PRODUCT_COLORS = {
   "BAON Reg": "#18bfe8", "BAON Prem": "#ff2aa1", "BAON Elite": "#9650dc", RB: "#16c995", "BAC & Mathchamps Offline": "#ff9f2f",
