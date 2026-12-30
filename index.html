@@ -4263,6 +4263,18 @@ async function loadWorkbook(buffer) {
       return /\d{4}$/.test(name.trim()) ? sheetRows : sheetRows.filter(row => Number(row.WEEK ?? row.Week ?? row.week) >= 27);
     });
   if (!rows.length) throw new Error("Sheet tidak memiliki data.");
+  // Tab per tahun ("RAW 2027", dst) ditambahkan di bawah RAW_COMBINED; baris yang sudah ada di RAW_COMBINED dilewati (anti dobel).
+  const rowKey = row => [row.Invoice ?? row.invoice, row["Package Serial"], row.Amount ?? row.amount].map(v => String(v ?? "").trim()).join("|");
+  const seen = new Set(rows.map(rowKey));
+  workbook.SheetNames.filter(name => /^RAW\s+\d{4}$/i.test(name.trim())).forEach(name => {
+    XLSX.utils.sheet_to_json(workbook.Sheets[name], { defval: "" }).forEach(row => {
+      if (!String(row.Date ?? row.date ?? "").trim() || !String(row["Agent Name"] ?? "").trim()) return;
+      const key = rowKey(row);
+      if (seen.has(key)) return;
+      seen.add(key);
+      rows.push(row);
+    });
+  });
   const unpaidSheetName = workbook.SheetNames.find(name => name.trim().toUpperCase() === "UNPAID");
   loadUnpaid(unpaidSheetName ? XLSX.utils.sheet_to_json(workbook.Sheets[unpaidSheetName], { defval: "" }) : null);
   loadRows(rows, sheetName, targetSheetRows);
